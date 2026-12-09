@@ -1,4 +1,4 @@
-const CACHE_NAME = 'workout-tracker-v2';
+const CACHE_NAME = 'workout-tracker-v3';
 
 const PRECACHE_URLS = [
   '/',
@@ -32,12 +32,33 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  // Only handle GET requests
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname === '/sw.js') return;
 
-  // Cache-first strategy for local assets and navigation
+  // Network-first for HTML page navigations so mobile PWAs receive updates immediately
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then(networkResponse => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then(cache => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          return caches.match(event.request).then(cached => cached || caches.match('/'));
+        })
+    );
+    return;
+  }
+
+  // Cache-first for static assets (animations, icons, Next.js hashed bundles)
   event.respondWith(
     caches.match(event.request).then(cachedResponse => {
       if (cachedResponse) {
@@ -45,23 +66,13 @@ self.addEventListener('fetch', event => {
       }
 
       return fetch(event.request).then(networkResponse => {
-        // Cache valid responses for offline use
-        if (
-          networkResponse &&
-          networkResponse.status === 200 &&
-          (url.origin === self.location.origin)
-        ) {
+        if (networkResponse && networkResponse.status === 200) {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then(cache => {
             cache.put(event.request, responseToCache);
           });
         }
         return networkResponse;
-      }).catch(() => {
-        // Fallback for HTML navigation when offline
-        if (event.request.mode === 'navigate') {
-          return caches.match('/');
-        }
       });
     })
   );

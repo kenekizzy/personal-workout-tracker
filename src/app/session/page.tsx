@@ -19,6 +19,7 @@ import {
   Copy,
   FileDown,
   BookmarkPlus,
+  PlayCircle,
 } from 'lucide-react';
 import {
   getHydratedSession,
@@ -50,6 +51,7 @@ import { RestTimer } from '../../components/RestTimer';
 import { PRBadge } from '../../components/PRBadge';
 import { AchievedSummary } from '../../components/AchievedSummary';
 import { WakeLockManager } from '../../components/WakeLockManager';
+import { ExerciseAnimation } from '../../components/ExerciseAnimation';
 import type { Session, SetRow as SetRowType, Exercise } from '../../lib/types';
 import type { NewPR } from '../../lib/pr';
 
@@ -89,6 +91,16 @@ function SessionLoggerContent() {
 
   // Workout duration stopwatch
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  // Toggled exercise animation previews in active workout
+  const [expandedAnimations, setExpandedAnimations] = useState<Record<number, boolean>>({});
+
+  const toggleAnimation = (sessionExerciseId: number) => {
+    setExpandedAnimations(prev => ({
+      ...prev,
+      [sessionExerciseId]: !prev[sessionExerciseId],
+    }));
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -426,6 +438,19 @@ function SessionLoggerContent() {
                     ) : null}
 
                     <button
+                      onClick={() => se.id && toggleAnimation(se.id)}
+                      className={`p-1.5 rounded-lg transition-colors ${
+                        se.id && expandedAnimations[se.id]
+                          ? 'text-emerald-400 bg-emerald-500/15'
+                          : 'text-zinc-400 hover:text-emerald-400 hover:bg-zinc-800'
+                      }`}
+                      title="Toggle exercise animation"
+                      aria-label="Toggle exercise animation"
+                    >
+                      <PlayCircle className="w-4 h-4" />
+                    </button>
+
+                    <button
                       onClick={() => handleRemoveExercise(se.id!)}
                       className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-lg hover:bg-zinc-800 transition-colors"
                       title="Remove exercise"
@@ -434,6 +459,17 @@ function SessionLoggerContent() {
                     </button>
                   </div>
                 </div>
+
+                {/* Inline Exercise Form Animation Preview */}
+                {se.id && expandedAnimations[se.id] && (
+                  <div className="w-full h-44 rounded-2xl overflow-hidden border border-zinc-800 shadow-inner">
+                    <ExerciseAnimation
+                      animationFile={ex?.animationFile}
+                      exerciseName={ex?.name || 'Exercise'}
+                      className="h-full"
+                    />
+                  </div>
+                )}
 
                 {/* Set Rows: Clean, responsive, distortion-free */}
                 <div className="space-y-2">

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Search, Plus, Dumbbell, ChevronRight, Filter, X } from 'lucide-react';
 import { getAllExercises, createExercise } from '../../lib/data/exercises';
+import { ensureSeeded, resolveExerciseAnimation } from '../../lib/seed';
 import { getBestPRsForExercise } from '../../lib/data/prs';
 import { formatWeight, type WeightUnit } from '../../lib/units';
 import { getSetting } from '../../lib/data/settings';
@@ -26,6 +27,7 @@ export default function LibraryPage() {
   const [newNotes, setNewNotes] = useState('');
 
   const loadData = async () => {
+    await ensureSeeded();
     const list = await getAllExercises();
     setExercises(list);
     const userUnit = await getSetting<WeightUnit>('unit', 'kg');
@@ -143,6 +145,8 @@ export default function LibraryPage() {
         ) : (
           filteredExercises.map(ex => {
             const bestWeight = ex.id ? prMap[ex.id] : undefined;
+            const animFile = resolveExerciseAnimation(ex.name, ex.animationFile);
+            const hasCustomThumb = animFile && !animFile.endsWith('.svg') && !animFile.endsWith('.mp4') && !animFile.endsWith('.webm');
             return (
               <Link
                 key={ex.id}
@@ -150,9 +154,21 @@ export default function LibraryPage() {
                 className="flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/90 border border-zinc-800 hover:border-zinc-700 transition-all active:scale-[0.99] group"
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-zinc-800/80 rounded-xl text-zinc-400 group-hover:text-emerald-400 transition-colors">
-                    <Dumbbell className="w-4 h-4" />
-                  </div>
+                  {hasCustomThumb ? (
+                    <div className="w-11 h-11 rounded-xl bg-white p-0.5 overflow-hidden shrink-0 border border-zinc-700/60 flex items-center justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/animations/${animFile}`}
+                        alt={ex.name}
+                        loading="lazy"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="p-2.5 bg-zinc-800/80 rounded-xl text-zinc-400 group-hover:text-emerald-400 transition-colors shrink-0">
+                      <Dumbbell className="w-4 h-4" />
+                    </div>
+                  )}
                   <div>
                     <h3 className="text-xs font-bold text-white group-hover:text-emerald-300 transition-colors">
                       {ex.name}

@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../src/lib/db';
-import { STARTER_EXERCISES, seedDatabase, syncStarterAnimations } from '../src/lib/seed';
+import {
+  STARTER_EXERCISES,
+  seedDatabase,
+  syncStarterAnimations,
+  resolveExerciseAnimation,
+} from '../src/lib/seed';
 
 describe('Starter Exercises & Animations', () => {
   beforeEach(async () => {
@@ -80,5 +85,12 @@ describe('Starter Exercises & Animations', () => {
 
     const squat = await db.exercises.get(squatId);
     expect(squat?.animationFile).toBe('my_squat.mp4');
+  });
+
+  it('resolves starter gif animation immediately even for legacy .svg or missing animationFile', () => {
+    expect(resolveExerciseAnimation('Barbell Bench Press', 'bench_press.svg')).toBe('bench_press.gif');
+    expect(resolveExerciseAnimation('barbell back squat', undefined)).toBe('squat.gif');
+    expect(resolveExerciseAnimation('Barbell Back Squat', 'my_custom.mp4')).toBe('my_custom.mp4');
+    expect(resolveExerciseAnimation('Unknown Custom Exercise', undefined)).toBe('generic_exercise.svg');
   });
 });

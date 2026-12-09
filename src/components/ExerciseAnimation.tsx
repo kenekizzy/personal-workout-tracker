@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Dumbbell } from 'lucide-react';
+import { resolveExerciseAnimation } from '../lib/seed';
 
 interface Props {
   animationFile?: string;
@@ -12,8 +13,8 @@ interface Props {
 export function ExerciseAnimation({ animationFile, exerciseName, className = '' }: Props) {
   const [failedFile, setFailedFile] = useState<string | null>(null);
 
-  // If no file specified, default to generic animation
-  const fileToUse = animationFile || 'generic_exercise.svg';
+  // Resolve starter GIF even if IndexedDB still holds a legacy .svg filename
+  const fileToUse = resolveExerciseAnimation(exerciseName, animationFile);
   const loadError = failedFile === fileToUse;
   const isVideo = fileToUse.endsWith('.mp4') || fileToUse.endsWith('.webm');
   const isSvg = fileToUse.endsWith('.svg');

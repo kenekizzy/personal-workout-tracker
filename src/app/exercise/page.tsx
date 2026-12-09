@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Dumbbell, History, LineChart as ChartIcon, Trash2 } from 'lucide-react';
 import { getExerciseById, deleteExercise } from '../../lib/data/exercises';
+import { ensureSeeded } from '../../lib/seed';
 import { getBestPRsForExercise, getPRTimeline } from '../../lib/data/prs';
 import { getSetsByExercise } from '../../lib/data/sets';
 import { formatWeight, type WeightUnit } from '../../lib/units';
@@ -47,6 +48,7 @@ function ExerciseDetailContent() {
 
     async function loadExerciseData() {
       try {
+        await ensureSeeded();
         const [ex, prs, timeline, sets, userUnit] = await Promise.all([
           getExerciseById(exerciseId!),
           getBestPRsForExercise(exerciseId!),

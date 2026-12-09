@@ -50,17 +50,35 @@ export const STARTER_EXERCISES: Omit<Exercise, 'id'>[] = [
   { name: 'Ab Wheel Rollout', bodyPart: 'Core', equipment: 'bodyweight', animationFile: 'ab_wheel.gif' },
 ];
 
-export async function syncStarterAnimations(): Promise<void> {
-  const starterMap = new Map(
-    STARTER_EXERCISES.filter(e => e.animationFile).map(e => [e.name, e.animationFile!])
-  );
+const STARTER_ANIMATION_MAP = new Map(
+  STARTER_EXERCISES.filter(e => e.animationFile).map(e => [
+    e.name.toLowerCase(),
+    e.animationFile!,
+  ])
+);
 
+export function resolveExerciseAnimation(
+  exerciseName?: string,
+  animationFile?: string
+): string {
+  const starterFile = exerciseName
+    ? STARTER_ANIMATION_MAP.get(exerciseName.trim().toLowerCase())
+    : undefined;
+
+  if (starterFile && (!animationFile || animationFile.endsWith('.svg'))) {
+    return starterFile;
+  }
+
+  return animationFile || 'generic_exercise.svg';
+}
+
+export async function syncStarterAnimations(): Promise<void> {
   const existing = await db.exercises.toArray();
   const updates: Array<{ id: number; animationFile: string }> = [];
 
   for (const ex of existing) {
     if (!ex.id) continue;
-    const expected = starterMap.get(ex.name);
+    const expected = STARTER_ANIMATION_MAP.get(ex.name.trim().toLowerCase());
     if (!expected) continue;
 
     // Upgrade missing or legacy .svg placeholder animations without touching custom files
@@ -78,6 +96,18 @@ export async function syncStarterAnimations(): Promise<void> {
       }
     });
   }
+}
+
+let seedPromise: Promise<void> | null = null;
+
+export function ensureSeeded(): Promise<void> {
+  if (!seedPromise) {
+    seedPromise = seedDatabase().catch(err => {
+      seedPromise = null;
+      throw err;
+    });
+  }
+  return seedPromise;
 }
 
 export async function seedDatabase(force = false): Promise<void> {

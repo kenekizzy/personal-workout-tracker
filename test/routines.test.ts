@@ -142,6 +142,7 @@ describe('Routines Data Operations', () => {
         sessionId: sessId,
         exerciseId: exId,
         order: 0,
+        finished: true,
       })
     );
 
