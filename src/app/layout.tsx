@@ -7,6 +7,13 @@ export const metadata: Metadata = {
   title: 'Workout Tracker | Offline-First Gym Log',
   description: 'Personal offline-first PWA for logging workouts, tracking PRs, and progressive overload.',
   manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [
+      { url: '/icons/icon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

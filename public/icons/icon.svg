@@ -1,22 +1,102 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="112.64" fill="#0b0b0f"/>
   <defs>
-    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="50%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#8b5cf6"/>
+    <radialGradient id="bgGlow" cx="28%" cy="22%" r="78%">
+      <stop offset="0%" stop-color="#172429"/>
+      <stop offset="48%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#090a0f"/>
+    </radialGradient>
+    <radialGradient id="centerAura" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#10b981" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sparkHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a7f3d0" stop-opacity="0.9"/>
+      <stop offset="45%" stop-color="#34d399" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="emeraldGrad" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="45%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="plateGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="35%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="barGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d1fae5"/>
+      <stop offset="50%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="10%" y1="90%" x2="90%" y2="10%">
+      <stop offset="0%" stop-color="#065f46" stop-opacity="0.35"/>
+      <stop offset="55%" stop-color="#10b981" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#6ee7b7" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#27272a" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#18181b" stop-opacity="0.8"/>
     </linearGradient>
   </defs>
-  <circle cx="256" cy="256" r="194.56" fill="none" stroke="#1f232e" stroke-width="15.36"/>
-  <!-- Dumbbell Logo -->
-  <g fill="url(#glow)">
-    <!-- Left Weight -->
-    <rect x="102.4" y="163.84" width="51.2" height="184.32" rx="15.36"/>
-    <rect x="133.12" y="184.32" width="30.72" height="143.36" rx="10.24"/>
-    <!-- Center Bar -->
-    <rect x="163.84" y="235.52" width="184.32" height="40.96" rx="10.24"/>
-    <!-- Right Weight -->
-    <rect x="348.16" y="184.32" width="30.72" height="143.36" rx="10.24"/>
-    <rect x="358.4" y="163.84" width="51.2" height="184.32" rx="15.36"/>
+
+  <!-- App Icon Squircle Base -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGlow)"/>
+  <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="url(#rimGrad)" stroke-width="6"/>
+
+  <!-- Subtle Center Emerald Glow -->
+  <circle cx="256" cy="256" r="215" fill="url(#centerAura)"/>
+
+  <!-- Background Track Ring -->
+  <circle cx="256" cy="256" r="186" fill="none" stroke="#1c222d" stroke-width="18"/>
+
+  <!-- Progressive Overload Arc (270 deg, r=186 -> 186*cos(45)=131.52) -->
+  <path
+    d="M 124.5 387.5 A 186 186 0 1 1 387.5 124.5"
+    fill="none"
+    stroke="url(#ringGrad)"
+    stroke-width="18"
+    stroke-linecap="round"
+  />
+
+  <!-- Smooth Unclipped Peak Progress Spark Dot -->
+  <circle cx="387.5" cy="124.5" r="32" fill="url(#sparkHalo)"/>
+  <circle cx="387.5" cy="124.5" r="12" fill="#6ee7b7"/>
+  <circle cx="387.5" cy="124.5" r="6" fill="#ecfdf5"/>
+
+  <!-- Angled Precision Dumbbell (rotated -45 deg with clean breathing room inside ring) -->
+  <g transform="translate(256 256) rotate(-45) scale(0.9) translate(-256 -256)">
+    <!-- Subtle shadow underneath -->
+    <g opacity="0.28" transform="translate(0 12)">
+      <rect x="112" y="202" width="32" height="108" rx="12" fill="#000"/>
+      <rect x="152" y="176" width="40" height="160" rx="14" fill="#000"/>
+      <rect x="188" y="237" width="136" height="38" rx="10" fill="#000"/>
+      <rect x="320" y="176" width="40" height="160" rx="14" fill="#000"/>
+      <rect x="368" y="202" width="32" height="108" rx="12" fill="#000"/>
+    </g>
+
+    <!-- Center Knurled Bar -->
+    <rect x="188" y="237" width="136" height="38" rx="10" fill="url(#barGrad)"/>
+    <rect x="206" y="245" width="100" height="7" rx="3.5" fill="#ecfdf5" opacity="0.45"/>
+
+    <!-- Left Inner Heavy Plate -->
+    <rect x="152" y="176" width="40" height="160" rx="14" fill="url(#plateGrad)"/>
+    <!-- Left Outer Plate -->
+    <rect x="112" y="202" width="32" height="108" rx="12" fill="url(#emeraldGrad)"/>
+    <!-- Left Collar End Cap -->
+    <rect x="92" y="238" width="14" height="36" rx="7" fill="#059669"/>
+
+    <!-- Right Inner Heavy Plate -->
+    <rect x="320" y="176" width="40" height="160" rx="14" fill="url(#plateGrad)"/>
+    <!-- Right Outer Plate -->
+    <rect x="368" y="202" width="32" height="108" rx="12" fill="url(#emeraldGrad)"/>
+    <!-- Right Collar End Cap -->
+    <rect x="406" y="238" width="14" height="36" rx="7" fill="#059669"/>
+
+    <!-- Specular Edge Highlights on Inner Plates -->
+    <rect x="160" y="188" width="8" height="136" rx="4" fill="#ecfdf5" opacity="0.35"/>
+    <rect x="328" y="188" width="8" height="136" rx="4" fill="#ecfdf5" opacity="0.35"/>
   </g>
 </svg>

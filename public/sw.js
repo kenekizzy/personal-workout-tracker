@@ -1,9 +1,11 @@
-const CACHE_NAME = 'workout-tracker-v3';
+const CACHE_NAME = 'workout-tracker-v4';
 
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
   '/icons/icon.svg',
+  '/icons/icon-192.png',
+  '/icons/apple-touch-icon.png',
   '/animations/generic_exercise.svg',
 ];
 

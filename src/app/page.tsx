@@ -27,6 +27,7 @@ import { checkBackupNudgeNeeded, exportDatabaseToJson } from '../lib/backup';
 import { formatWeight, type WeightUnit } from '../lib/units';
 import { getSetting } from '../lib/data/settings';
 import { db } from '../lib/db';
+import { AppLogo } from '../components/AppLogo';
 import type { Session } from '../lib/types';
 
 export default function HomePage() {
@@ -98,16 +99,19 @@ export default function HomePage() {
   return (
     <div className="space-y-6 pb-6 animate-in fade-in duration-300">
       {/* Top App Header */}
-      <header className="flex items-center justify-between pt-2">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5 text-emerald-400 font-mono text-xs font-semibold tracking-wider uppercase">
-            <Calendar className="w-3.5 h-3.5" />
-            <span>{todayStr || 'Today'}</span>
+      <header className="flex items-center justify-between pt-2 gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <AppLogo size={42} />
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-1.5 text-emerald-400 font-mono text-xs font-semibold tracking-wider uppercase">
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>{todayStr || 'Today'}</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1.5 truncate">
+              <span className="truncate">{greeting}</span>
+              <span className="text-base sm:text-lg shrink-0">⚡</span>
+            </h1>
           </div>
-          <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
-            <span>{greeting}</span>
-            <span className="text-lg">⚡</span>
-          </h1>
         </div>
 
         {/* Local-Only Privacy Pill */}
