@@ -6,6 +6,14 @@ export interface HydratedSessionExercise extends SessionExercise {
   sets: SetRow[];
 }
 
+export const SESSION_CHANGED_EVENT = 'workout-session-changed';
+
+function notifySessionChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
+  }
+}
+
 export async function getAllSessions(): Promise<Session[]> {
   return await db.sessions.orderBy('date').reverse().toArray();
 }
@@ -14,12 +22,16 @@ export async function getSessionById(id: number): Promise<Session | undefined> {
   return await db.sessions.get(id);
 }
 
-export async function getActiveSession(): Promise<Session | undefined> {
-  // Most recent unfinished session
+export async function getActiveSessions(): Promise<Session[]> {
   const unfinished = await db.sessions
     .filter(s => s.finished !== true)
-    .reverse()
     .sortBy('date');
+  return unfinished.reverse();
+}
+
+export async function getActiveSession(): Promise<Session | undefined> {
+  // Most recent unfinished session
+  const unfinished = await getActiveSessions();
   return unfinished[0];
 }
 
@@ -29,6 +41,7 @@ export async function createEmptySession(): Promise<Session> {
     finished: false,
   };
   const id = await db.sessions.add(session);
+  notifySessionChanged();
   return { ...session, id: Number(id) };
 }
 
@@ -73,6 +86,7 @@ export async function createSessionFromRoutine(routineId: number): Promise<Sessi
     }
   }
 
+  notifySessionChanged();
   return { ...session, id: sessionId };
 }
 
@@ -81,26 +95,40 @@ export async function finishSession(id: number, notes?: string): Promise<void> {
   if (!session) return;
   const startTime = new Date(session.date).getTime();
   const now = Date.now();
-  const durationSeconds = Math.max(0, Math.floor((now - startTime) / 1000));
+  const rawDuration = Number.isFinite(startTime) ? Math.floor((now - startTime) / 1000) : 0;
+  const durationSeconds = Math.max(0, rawDuration);
 
   await db.sessions.update(id, {
     finished: true,
     durationSeconds,
     notes: notes !== undefined ? notes : session.notes,
   });
+  notifySessionChanged();
 }
 
 export async function deleteSession(id: number): Promise<void> {
-  await db.transaction('rw', [db.sessions, db.sessionExercises, db.sets], async () => {
+  await db.transaction('rw', [db.sessions, db.sessionExercises, db.sets, db.prs], async () => {
     const sessionExercises = await db.sessionExercises.where('sessionId').equals(id).toArray();
+    const deletedSetIds = new Set<number>();
+
     for (const se of sessionExercises) {
       if (se.id) {
+        const sets = await db.sets.where('sessionExerciseId').equals(se.id).toArray();
+        for (const s of sets) {
+          if (s.id) deletedSetIds.add(s.id);
+        }
         await db.sets.where('sessionExerciseId').equals(se.id).delete();
       }
     }
+
+    if (deletedSetIds.size > 0) {
+      await db.prs.filter(pr => deletedSetIds.has(pr.setId)).delete();
+    }
+
     await db.sessionExercises.where('sessionId').equals(id).delete();
     await db.sessions.delete(id);
   });
+  notifySessionChanged();
 }
 
 export async function addExerciseToSession(sessionId: number, exerciseId: number): Promise<number> {
@@ -112,11 +140,11 @@ export async function addExerciseToSession(sessionId: number, exerciseId: number
     .where('exerciseId')
     .equals(exerciseId)
     .filter(s => s.completed && !s.isWarmup)
-    .reverse()
     .sortBy('completedAt');
 
-  const defaultWeight = lastSets.length > 0 ? lastSets[0].actualWeight : 20;
-  const defaultReps = lastSets.length > 0 ? lastSets[0].actualReps : 10;
+  const latest = lastSets[lastSets.length - 1];
+  const defaultWeight = latest ? latest.actualWeight : 20;
+  const defaultReps = latest ? latest.actualReps : 10;
 
   const sessionExerciseId = Number(
     await db.sessionExercises.add({
@@ -156,7 +184,14 @@ export async function finishSessionExercise(
 }
 
 export async function removeExerciseFromSession(sessionExerciseId: number): Promise<void> {
-  await db.transaction('rw', [db.sessionExercises, db.sets], async () => {
+  await db.transaction('rw', [db.sessionExercises, db.sets, db.prs], async () => {
+    const sets = await db.sets.where('sessionExerciseId').equals(sessionExerciseId).toArray();
+    const deletedSetIds = new Set<number>(sets.map(s => s.id).filter((id): id is number => id !== undefined));
+
+    if (deletedSetIds.size > 0) {
+      await db.prs.filter(pr => deletedSetIds.has(pr.setId)).delete();
+    }
+
     await db.sets.where('sessionExerciseId').equals(sessionExerciseId).delete();
     await db.sessionExercises.delete(sessionExerciseId);
   });

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'workout-tracker-v4';
+const CACHE_NAME = 'workout-tracker-v6';
+const ANIMATION_CACHE_NAME = 'workout-tracker-animations-v1';
 
 const PRECACHE_URLS = [
   '/',
@@ -7,7 +8,11 @@ const PRECACHE_URLS = [
   '/icons/icon-192.png',
   '/icons/apple-touch-icon.png',
   '/animations/generic_exercise.svg',
+  '/exercise-catalog.json',
 ];
+
+const REMOTE_ANIMATION_PREFIX =
+  'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos/';
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -24,7 +29,8 @@ self.addEventListener('activate', event => {
     caches.keys().then(keys => {
       return Promise.all(
         keys.map(key => {
-          if (key !== CACHE_NAME) {
+          // Preserve persistent user-downloaded exercise animations across app upgrades
+          if (key !== CACHE_NAME && key !== ANIMATION_CACHE_NAME) {
             return caches.delete(key);
           }
         })
@@ -37,6 +43,26 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  // Cache-first persistent storage for remote exercise animation GIFs
+  if (event.request.url.startsWith(REMOTE_ANIMATION_PREFIX)) {
+    event.respondWith(
+      caches.open(ANIMATION_CACHE_NAME).then(cache =>
+        cache.match(event.request).then(cachedResponse => {
+          if (cachedResponse) return cachedResponse;
+
+          return fetch(event.request).then(networkResponse => {
+            if (networkResponse && networkResponse.status === 200) {
+              cache.put(event.request, networkResponse.clone());
+            }
+            return networkResponse;
+          });
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/sw.js') return;
 
@@ -60,7 +86,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Cache-first for static assets (animations, icons, Next.js hashed bundles)
+  // Cache-first for static assets (animations, icons, catalog, Next.js hashed bundles)
   event.respondWith(
     caches.match(event.request).then(cachedResponse => {
       if (cachedResponse) {

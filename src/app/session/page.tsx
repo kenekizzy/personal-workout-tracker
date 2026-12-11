@@ -20,6 +20,7 @@ import {
   FileDown,
   BookmarkPlus,
   PlayCircle,
+  Square,
 } from 'lucide-react';
 import {
   getHydratedSession,
@@ -85,6 +86,11 @@ function SessionLoggerContent() {
   // Export Routine modal state
   const [showExportModal, setShowExportModal] = useState(false);
   const [routineTemplateName, setRoutineTemplateName] = useState('');
+
+  // In-app Stop / End Workout modal & Remove Exercise confirm (avoids mobile PWA confirm() issues)
+  const [showEndModal, setShowEndModal] = useState(false);
+  const [pendingRemoveExercise, setPendingRemoveExercise] = useState<{ id: number; name: string } | null>(null);
+  const [isEndingSession, setIsEndingSession] = useState(false);
 
   // Toast feedback state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -225,25 +231,43 @@ function SessionLoggerContent() {
     await reloadSession();
   };
 
-  const handleRemoveExercise = async (sessionExerciseId: number) => {
-    if (confirm('Remove this exercise from current workout?')) {
-      await removeExerciseFromSession(sessionExerciseId);
-      await reloadSession();
-    }
+  const handleRemoveExercise = (sessionExerciseId: number, exerciseName: string) => {
+    setPendingRemoveExercise({ id: sessionExerciseId, name: exerciseName });
+  };
+
+  const confirmRemoveExercise = async () => {
+    if (!pendingRemoveExercise) return;
+    await removeExerciseFromSession(pendingRemoveExercise.id);
+    setPendingRemoveExercise(null);
+    await reloadSession();
   };
 
   // Finish entire workout
   const handleFinishWorkout = async () => {
-    if (!sessionId) return;
-    await finishSession(sessionId);
-    router.push('/history');
+    if (!sessionId || isEndingSession) return;
+    setIsEndingSession(true);
+    try {
+      await finishSession(sessionId);
+      setShowEndModal(false);
+      router.push('/history');
+    } catch (err) {
+      console.error('Error finishing workout:', err);
+      showToast('Could not finish workout. Please try again.');
+      setIsEndingSession(false);
+    }
   };
 
   const handleDiscardWorkout = async () => {
-    if (!sessionId) return;
-    if (confirm('Discard this workout? Any uncompleted data will be deleted.')) {
+    if (!sessionId || isEndingSession) return;
+    setIsEndingSession(true);
+    try {
       await deleteSession(sessionId);
+      setShowEndModal(false);
       router.push('/');
+    } catch (err) {
+      console.error('Error discarding workout:', err);
+      showToast('Could not discard workout. Please try again.');
+      setIsEndingSession(false);
     }
   };
 
@@ -361,11 +385,12 @@ function SessionLoggerContent() {
             <Download className="w-5 h-5" />
           </button>
           <button
-            onClick={handleDiscardWorkout}
-            className="p-2 text-zinc-500 hover:text-rose-400 rounded-xl bg-zinc-900 border border-zinc-800 transition-colors"
-            title="Discard workout"
+            onClick={() => setShowEndModal(true)}
+            className="px-2.5 py-2 text-rose-400 hover:text-rose-300 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition-colors flex items-center gap-1.5 text-xs font-black"
+            title="Stop or finish workout"
           >
-            <Trash2 className="w-5 h-5" />
+            <Square className="w-3.5 h-3.5 fill-current" />
+            <span>Stop</span>
           </button>
         </div>
       </div>
@@ -451,7 +476,7 @@ function SessionLoggerContent() {
                     </button>
 
                     <button
-                      onClick={() => handleRemoveExercise(se.id!)}
+                      onClick={() => handleRemoveExercise(se.id!, ex?.name || 'this exercise')}
                       className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-lg hover:bg-zinc-800 transition-colors"
                       title="Remove exercise"
                     >
@@ -530,12 +555,97 @@ function SessionLoggerContent() {
 
         <button
           onClick={handleFinishWorkout}
-          className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-zinc-950 font-black text-sm flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/20 active:scale-[0.98] transition-all"
+          disabled={isEndingSession}
+          className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-zinc-950 font-black text-sm flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/20 active:scale-[0.98] transition-all disabled:opacity-60"
         >
           <Check className="w-5 h-5 stroke-[3]" />
-          <span>Finish Workout</span>
+          <span>{isEndingSession ? 'Closing Workout...' : 'Finish Workout'}</span>
+        </button>
+
+        <button
+          onClick={() => setShowEndModal(true)}
+          disabled={isEndingSession}
+          className="w-full py-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-60"
+        >
+          <Trash2 className="w-4 h-4" />
+          <span>Cancel / Discard Workout</span>
         </button>
       </div>
+
+      {/* End / Stop Workout Confirmation Modal */}
+      {showEndModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+              <h2 className="text-base font-black text-white">End Workout Session?</h2>
+              <button
+                onClick={() => setShowEndModal(false)}
+                className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Choose whether to save your completed sets to workout history, or discard this session completely.
+            </p>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                onClick={handleFinishWorkout}
+                disabled={isEndingSession}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-zinc-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition-all disabled:opacity-60"
+              >
+                <Check className="w-4 h-4 stroke-[3]" />
+                <span>Finish &amp; Save to History</span>
+              </button>
+
+              <button
+                onClick={handleDiscardWorkout}
+                disabled={isEndingSession}
+                className="w-full py-3.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 font-black text-xs flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-60"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Discard Workout</span>
+              </button>
+
+              <button
+                onClick={() => setShowEndModal(false)}
+                disabled={isEndingSession}
+                className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold text-xs rounded-xl transition-colors"
+              >
+                Keep Training
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Remove Exercise Confirmation Modal */}
+      {pendingRemoveExercise && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-5 shadow-2xl space-y-4">
+            <h2 className="text-base font-black text-white">Remove Exercise?</h2>
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Remove <span className="font-bold text-white">{pendingRemoveExercise.name}</span> and its logged sets from this session?
+            </p>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                onClick={() => setPendingRemoveExercise(null)}
+                className="py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold text-xs rounded-xl transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmRemoveExercise}
+                className="py-2.5 bg-rose-500 hover:bg-rose-400 text-white font-black text-xs rounded-xl transition-colors"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Export Routine Modal */}
       {showExportModal && (

@@ -1,5 +1,7 @@
 import { db } from '../db';
-import type { Routine, RoutineTarget, Exercise } from '../types';
+import { resolveExerciseAnimation } from '../seed';
+import { cacheAnimationUrl, findBestCatalogAnimation } from '../animationCatalog';
+import type { Routine, RoutineTarget, Exercise, Equipment } from '../types';
 
 export interface HydratedRoutineTarget extends RoutineTarget {
   exercise?: Exercise;
@@ -278,12 +280,27 @@ export async function importRoutineFromJson(
         if (existing?.id) {
           exerciseId = existing.id;
         } else {
-          // Auto-create exercise so template works immediately
+          // Auto-create exercise and match an animation from starters or the 1,300+ catalog
+          const bodyPart = t.bodyPart || 'Chest';
+          const equipment = (t.equipment as Equipment) || 'barbell';
+          const starterAnim = resolveExerciseAnimation(exName);
+          let animationFile: string | undefined =
+            starterAnim !== 'generic_exercise.svg' ? starterAnim : undefined;
+
+          if (!animationFile) {
+            const match = await findBestCatalogAnimation(exName, bodyPart, equipment);
+            if (match) {
+              animationFile = match.url;
+              cacheAnimationUrl(match.url);
+            }
+          }
+
           exerciseId = Number(
             await db.exercises.add({
               name: exName,
-              bodyPart: (t.bodyPart as any) || 'Chest',
-              equipment: (t.equipment as any) || 'barbell',
+              bodyPart,
+              equipment,
+              animationFile,
             })
           );
         }

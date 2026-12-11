@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Dumbbell, BookOpen, Layers, History, Settings, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { getActiveSession } from '../lib/data/sessions';
+import { getActiveSession, SESSION_CHANGED_EVENT } from '../lib/data/sessions';
 
 export function Navigation() {
   const pathname = usePathname();
@@ -23,9 +23,14 @@ export function Navigation() {
       }
     }
     checkActive();
+    const handleSessionChanged = () => {
+      checkActive();
+    };
+    window.addEventListener(SESSION_CHANGED_EVENT, handleSessionChanged);
     const interval = setInterval(checkActive, 3000);
     return () => {
       isMounted = false;
+      window.removeEventListener(SESSION_CHANGED_EVENT, handleSessionChanged);
       clearInterval(interval);
     };
   }, [pathname]);

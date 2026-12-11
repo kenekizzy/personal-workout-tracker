@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Dumbbell } from 'lucide-react';
 import { resolveExerciseAnimation } from '../lib/seed';
+import { getAnimationSrc, isSvgAnimation, isVideoAnimation } from '../lib/animationCatalog';
 
 interface Props {
   animationFile?: string;
@@ -11,13 +12,14 @@ interface Props {
 }
 
 export function ExerciseAnimation({ animationFile, exerciseName, className = '' }: Props) {
-  const [failedFile, setFailedFile] = useState<string | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   // Resolve starter GIF even if IndexedDB still holds a legacy .svg filename
   const fileToUse = resolveExerciseAnimation(exerciseName, animationFile);
-  const loadError = failedFile === fileToUse;
-  const isVideo = fileToUse.endsWith('.mp4') || fileToUse.endsWith('.webm');
-  const isSvg = fileToUse.endsWith('.svg');
+  const src = getAnimationSrc(fileToUse);
+  const loadError = failedSrc === src;
+  const isVideo = isVideoAnimation(fileToUse);
+  const isSvg = isSvgAnimation(fileToUse);
 
   if (loadError) {
     return (
@@ -36,14 +38,14 @@ export function ExerciseAnimation({ animationFile, exerciseName, className = '' 
     return (
       <div className={`relative w-full overflow-hidden rounded-xl bg-white flex items-center justify-center ${className}`}>
         <video
-          key={fileToUse}
-          src={`/animations/${fileToUse}`}
+          key={src}
+          src={src}
           autoPlay
           loop
           muted
           playsInline
           className="w-full h-full object-contain"
-          onError={() => setFailedFile(fileToUse)}
+          onError={() => setFailedSrc(src)}
         />
       </div>
     );
@@ -57,11 +59,11 @@ export function ExerciseAnimation({ animationFile, exerciseName, className = '' 
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        key={fileToUse}
-        src={`/animations/${fileToUse}`}
+        key={src}
+        src={src}
         alt={exerciseName}
         className="w-full h-full object-contain max-h-[220px]"
-        onError={() => setFailedFile(fileToUse)}
+        onError={() => setFailedSrc(src)}
       />
     </div>
   );

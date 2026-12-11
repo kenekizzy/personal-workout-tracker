@@ -19,8 +19,17 @@ import {
   Activity,
   ShieldCheck,
   Calendar,
+  Square,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { createEmptySession, createSessionFromRoutine, getActiveSession } from '../lib/data/sessions';
+import {
+  createEmptySession,
+  createSessionFromRoutine,
+  getActiveSession,
+  finishSession,
+  deleteSession,
+} from '../lib/data/sessions';
 import { getAllRoutines, type HydratedRoutine } from '../lib/data/routines';
 import { getAllRecentPRs, type HydratedPR } from '../lib/data/prs';
 import { checkBackupNudgeNeeded, exportDatabaseToJson } from '../lib/backup';
@@ -41,6 +50,8 @@ export default function HomePage() {
   const [todayStr, setTodayStr] = useState<string>('');
   const [greeting, setGreeting] = useState<string>('Ready to Train');
   const [loading, setLoading] = useState(true);
+  const [showStopActiveModal, setShowStopActiveModal] = useState(false);
+  const [stoppingActive, setStoppingActive] = useState(false);
 
   useEffect(() => {
     // Client-side date and greeting to prevent SSR hydration mismatch
@@ -94,6 +105,42 @@ export default function HomePage() {
   const handleStartRoutine = async (routineId: number) => {
     const session = await createSessionFromRoutine(routineId);
     router.push(`/session?id=${session.id}`);
+  };
+
+  const refreshActiveAndStats = async () => {
+    const [active, sessCount, prCount, prList] = await Promise.all([
+      getActiveSession(),
+      db.sessions.filter(s => s.finished === true).count(),
+      db.prs.count(),
+      getAllRecentPRs(6),
+    ]);
+    setActiveSession(active ?? null);
+    setRecentPRs(prList);
+    setStats(prev => ({ ...prev, totalSessions: sessCount, totalPRs: prCount }));
+  };
+
+  const handleFinishActiveFromHome = async () => {
+    if (!activeSession?.id || stoppingActive) return;
+    setStoppingActive(true);
+    try {
+      await finishSession(activeSession.id);
+      setShowStopActiveModal(false);
+      await refreshActiveAndStats();
+    } finally {
+      setStoppingActive(false);
+    }
+  };
+
+  const handleDiscardActiveFromHome = async () => {
+    if (!activeSession?.id || stoppingActive) return;
+    setStoppingActive(true);
+    try {
+      await deleteSession(activeSession.id);
+      setShowStopActiveModal(false);
+      await refreshActiveAndStats();
+    } finally {
+      setStoppingActive(false);
+    }
   };
 
   return (
@@ -188,13 +235,23 @@ export default function HomePage() {
             <p className="text-xs text-zinc-400 mt-1">Screen wake lock active · Sets updating live</p>
           </div>
 
-          <Link
-            href={`/session?id=${activeSession.id}`}
-            className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-zinc-950 font-black rounded-2xl text-sm flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/25 hover:brightness-110 active:scale-[0.98] transition-all"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            <span>Resume Session</span>
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link
+              href={`/session?id=${activeSession.id}`}
+              className="flex-1 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-zinc-950 font-black rounded-2xl text-sm flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/25 hover:brightness-110 active:scale-[0.98] transition-all"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Resume Session</span>
+            </Link>
+            <button
+              onClick={() => setShowStopActiveModal(true)}
+              className="px-4 py-3.5 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 font-black rounded-2xl text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all shrink-0"
+              title="Stop or finish active workout"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>Stop</span>
+            </button>
+          </div>
         </div>
       ) : (
         /* Hero Quick Start Button */
@@ -379,6 +436,55 @@ export default function HomePage() {
           <strong className="text-white font-bold">Planned vs. Actual:</strong> Consistent incremental progressive overload wins every time.
         </p>
       </div>
+
+      {/* Stop Active Session Modal */}
+      {showStopActiveModal && activeSession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+              <h2 className="text-base font-black text-white">Stop Active Workout?</h2>
+              <button
+                onClick={() => setShowStopActiveModal(false)}
+                className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Finish and save <span className="font-bold text-white">{activeSession.notes || 'this workout'}</span> to your history, or discard it completely.
+            </p>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                onClick={handleFinishActiveFromHome}
+                disabled={stoppingActive}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-zinc-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition-all disabled:opacity-60"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Finish &amp; Save to History</span>
+              </button>
+
+              <button
+                onClick={handleDiscardActiveFromHome}
+                disabled={stoppingActive}
+                className="w-full py-3.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 font-black text-xs flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-60"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Discard Workout</span>
+              </button>
+
+              <button
+                onClick={() => setShowStopActiveModal(false)}
+                disabled={stoppingActive}
+                className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold text-xs rounded-xl transition-colors"
+              >
+                Keep Training
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
